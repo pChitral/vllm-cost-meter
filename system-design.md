@@ -454,7 +454,10 @@ The HTTP server is bound on the main thread before `start_background()` returns 
 | `test_cli_flags.py` | CLI validation | Type checking, `--compare-api` SLO-mismatch gating |
 | `test_curves_schema.py` | Catalog completeness | 20 curves present, 9 `workload_protocol` keys per curve |
 
-Fixtures: `tests/fixtures/vllm_metrics_full.txt` is a captured Prometheus payload used by parser tests.
+The parser tests use `tests/fixtures/vllm_metrics_full.txt` for legacy names and
+`tests/fixtures/vllm_0271_metrics.txt` for per-request TPOT and KV cache usage.
+The latter contains an anonymized subset of the vLLM 0.27.1 capture from
+[issue #3](https://github.com/pChitral/vllm-cost-meter/issues/3).
 
 There are **no integration tests** that boot a real vLLM server. Given the read-only sidecar model, this is a reasonable scope; the parser is the primary risk surface and is well-fixtured.
 

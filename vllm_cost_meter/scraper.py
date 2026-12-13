@@ -154,6 +154,16 @@ class MetricsScraper:
         self._append(self._prompt_samples, parse_prompt_tokens(text), now)
         self._append(self._req_samples, parse_requests_total(text), now)
 
+        # Select by presence: an empty request histogram has no observations yet.
+        # Inter-token latency measures individual gaps between tokens.
+        tpot = "vllm:request_time_per_output_token_seconds"
+        if not re.search(rf"^{tpot}_bucket\{{", text, re.MULTILINE):
+            tpot = "vllm:time_per_output_token_seconds"
+
+        kv_cache = parse_gauge(text, "vllm:kv_cache_usage_perc")
+        if kv_cache is None:
+            kv_cache = parse_gauge(text, "vllm:gpu_cache_usage_perc")
+
         def ms(v: Optional[float]) -> Optional[float]:
             return v * 1000.0 if v is not None else None
 
@@ -164,8 +174,8 @@ class MetricsScraper:
             ttft_p50_ms=ms(parse_histogram_percentile(text, "vllm:time_to_first_token_seconds", 0.50)),
             ttft_p90_ms=ms(parse_histogram_percentile(text, "vllm:time_to_first_token_seconds", 0.90)),
             ttft_p99_ms=ms(parse_histogram_percentile(text, "vllm:time_to_first_token_seconds", 0.99)),
-            tpot_p50_ms=ms(parse_histogram_percentile(text, "vllm:time_per_output_token_seconds", 0.50)),
-            tpot_p99_ms=ms(parse_histogram_percentile(text, "vllm:time_per_output_token_seconds", 0.99)),
+            tpot_p50_ms=ms(parse_histogram_percentile(text, tpot, 0.50)),
+            tpot_p99_ms=ms(parse_histogram_percentile(text, tpot, 0.99)),
             e2el_p50_ms=ms(parse_histogram_percentile(text, "vllm:e2e_request_latency_seconds", 0.50)),
             e2el_p99_ms=ms(parse_histogram_percentile(text, "vllm:e2e_request_latency_seconds", 0.99)),
             prompt_len_p50=parse_histogram_percentile(text, "vllm:request_prompt_tokens", 0.50),
@@ -175,6 +185,6 @@ class MetricsScraper:
             running=parse_gauge(text, "vllm:num_requests_running"),
             waiting=parse_gauge(text, "vllm:num_requests_waiting"),
             swapped=parse_gauge(text, "vllm:num_requests_swapped"),
-            kv_cache_pct=parse_gauge(text, "vllm:gpu_cache_usage_perc"),
+            kv_cache_pct=kv_cache,
             scraped_at=now,
         )

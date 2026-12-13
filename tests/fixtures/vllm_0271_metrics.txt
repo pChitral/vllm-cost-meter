@@ -1,0 +1,24 @@
+# vLLM 0.27.1, selected samples from issue #3, model name anonymized.
+# run1-4096-cache-on/poll/m_0025_1795640662.txt
+vllm:kv_cache_usage_perc{engine="0",model_name="example"} 0.9573170731707317
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.01",model_name="example"} 0.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.025",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.05",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.075",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.1",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.15",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.2",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.3",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.4",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.5",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.75",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="1.0",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="2.5",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="5.0",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="7.5",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="10.0",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="20.0",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="40.0",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="80.0",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="+Inf",model_name="example"} 2.0
+vllm:request_time_per_output_token_seconds_count{engine="0",model_name="example"} 2.0
