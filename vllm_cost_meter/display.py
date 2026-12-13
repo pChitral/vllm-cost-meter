@@ -46,7 +46,11 @@ def render(
     tbl.add_column(style="bold dim", width=22)
     tbl.add_column()
 
-    tbl.add_row("C_eff (live)", _fmt_money(snap.c_eff))
+    live_cost = _fmt_money(snap.c_eff)
+    if t.tps_out == 0 and t.output_window_seconds is not None and t.output_window_seconds > 0:
+        estimated = snap.gpu_hourly_total * t.output_window_seconds / 3600
+        live_cost = f"Idle · ${estimated:.2f} estimated · 0 output tokens"
+    tbl.add_row("C_eff (live)", live_cost)
     tbl.add_row("Throughput out / in", f"{_fmt_num(t.tps_out, ' tok/s')}  /  {_fmt_num(t.tps_in, ' tok/s')}")
     tbl.add_row("Arrival rate lambda", _fmt_num(t.lambda_rps, " req/s"))
     tbl.add_row("Prompt len p50 / p99", f"{_fmt_num(t.prompt_len_p50)}  /  {_fmt_num(t.prompt_len_p99)}")

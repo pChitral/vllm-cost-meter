@@ -2,11 +2,9 @@
 """
 Scrape vLLM Prometheus /metrics and compute rolling-window TPS + percentile rollups.
 
-Parses counters, gauges, and histograms from the Prometheus text format
-exposed by vLLM (validated against 0.19.x; SGLang 0.5.x exposes a compatible
-field schema). Percentile readout uses Prometheus's conservative upper-bound
-bucket lookup — i.e. the upper edge of the first cumulative bucket whose
-count meets the target — without linear interpolation.
+Parses vLLM counters, gauges and histograms, plus SGLang's prompt token,
+generation token and request counters. Percentiles use the upper edge of
+the first cumulative bucket whose count meets the target.
 """
 from __future__ import annotations
 import re
@@ -18,27 +16,36 @@ import requests
 
 
 def _counter_re(name: str) -> re.Pattern:
-    return re.compile(rf"^{re.escape(name)}\{{[^}}]*\}}\s+([\d.eE+-]+)", re.MULTILINE)
+    return re.compile(rf"^{re.escape(name)}(?:\{{[^\r\n]*\}})?[ \t]+([\d.eE+-]+)", re.MULTILINE)
 
 
 _GEN_TOKENS_RE = _counter_re("vllm:generation_tokens_total")
 _PROMPT_TOKENS_RE = _counter_re("vllm:prompt_tokens_total")
 _REQUESTS_TOTAL_RE = _counter_re("vllm:request_success_total")
+_SG_GEN_TOKENS_RE = _counter_re("sglang:generation_tokens_total")
+_SG_PROMPT_TOKENS_RE = _counter_re("sglang:prompt_tokens_total")
+_SG_REQUESTS_TOTAL_RE = _counter_re("sglang:num_requests_total")
+
+
+def _parse_counter(text: str, vllm: re.Pattern, sglang: re.Pattern) -> Optional[float]:
+    match = vllm.search(text)
+    if match:
+        return float(match.group(1))
+    # Newer SGLang versions split counters by is_streaming. Missing is distinct from zero.
+    values = sglang.findall(text)
+    return sum(map(float, values)) if values else None
 
 
 def parse_generation_tokens(text: str) -> Optional[float]:
-    m = _GEN_TOKENS_RE.search(text)
-    return float(m.group(1)) if m else None
+    return _parse_counter(text, _GEN_TOKENS_RE, _SG_GEN_TOKENS_RE)
 
 
 def parse_prompt_tokens(text: str) -> Optional[float]:
-    m = _PROMPT_TOKENS_RE.search(text)
-    return float(m.group(1)) if m else None
+    return _parse_counter(text, _PROMPT_TOKENS_RE, _SG_PROMPT_TOKENS_RE)
 
 
 def parse_requests_total(text: str) -> Optional[float]:
-    m = _REQUESTS_TOTAL_RE.search(text)
-    return float(m.group(1)) if m else None
+    return _parse_counter(text, _REQUESTS_TOTAL_RE, _SG_REQUESTS_TOTAL_RE)
 
 
 def parse_gauge(text: str, name: str) -> Optional[float]:
@@ -109,6 +116,7 @@ class LiveTelemetry:
     swapped: Optional[float] = None
     kv_cache_pct: Optional[float] = None
     scraped_at: float = field(default_factory=time.monotonic)
+    output_window_seconds: Optional[float] = None
 
 
 class MetricsScraper:
@@ -122,8 +130,12 @@ class MetricsScraper:
         self._req_samples: deque[tuple[float, float]] = deque()
 
     def _append(self, dq: deque, value: Optional[float], t: float) -> None:
+        # Don't carry a stale zero rate across missing data or a counter reset.
         if value is None:
+            dq.clear()
             return
+        if dq and value < dq[-1][0]:
+            dq.clear()
         dq.append((value, t))
         cutoff = t - self.window_seconds
         while dq and dq[0][1] < cutoff:
@@ -139,14 +151,19 @@ class MetricsScraper:
         if dt <= 0:
             return None
         if v1 < v0:
-            # counter reset (e.g. server restart): rate is meaningless until the
-            # pre-reset sample ages out of the rolling window
             return None
         return (v1 - v0) / dt
 
     def scrape(self) -> LiveTelemetry:
-        r = requests.get(f"{self.base_url}/metrics", timeout=5)
-        r.raise_for_status()
+        try:
+            r = requests.get(f"{self.base_url}/metrics", timeout=5)
+            r.raise_for_status()
+        except requests.RequestException:
+            # Never present an outage as a measured idle window.
+            self._gen_samples.clear()
+            self._prompt_samples.clear()
+            self._req_samples.clear()
+            raise
         text = r.text
         now = time.monotonic()
 
@@ -157,8 +174,12 @@ class MetricsScraper:
         def ms(v: Optional[float]) -> Optional[float]:
             return v * 1000.0 if v is not None else None
 
+        tps_out = self._rate(self._gen_samples)
         return LiveTelemetry(
-            tps_out=self._rate(self._gen_samples),
+            tps_out=tps_out,
+            output_window_seconds=(
+                now - self._gen_samples[0][1] if tps_out is not None else None
+            ),
             tps_in=self._rate(self._prompt_samples),
             lambda_rps=self._rate(self._req_samples),
             ttft_p50_ms=ms(parse_histogram_percentile(text, "vllm:time_to_first_token_seconds", 0.50)),
