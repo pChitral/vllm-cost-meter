@@ -560,7 +560,7 @@ flowchart LR
     pkg --> stdlib["stdlib only:<br/>argparse · http.server · csv ·<br/>threading · re · dataclasses ·<br/>importlib.resources · signal"]
 ```
 
-Total runtime closure is small (4 third-party libs, all widely deployed). Dev extra adds `pytest ≥ 8`.
+Total runtime closure is small (4 third-party libs, all widely deployed). Dev extra adds `pytest ≥ 9.0.3`.
 
 ---
 

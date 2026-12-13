@@ -128,6 +128,12 @@ employer. No proprietary systems, data, or infrastructure were used. All
 benchmark runs were executed on the author's own time using personally
 provisioned cloud GPUs.
 
+## Reporting a bug
+
+[Open a bug report](https://github.com/pChitral/vllm-cost-meter/issues/new?template=bug_report.yml)
+or see [what to include](CONTRIBUTING.md#reporting-a-bug). Please redact
+private data before sharing metrics or logs.
+
 ## Tests
 
 ```bash

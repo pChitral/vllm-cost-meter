@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "1.1.4"
 description = "Live effective cost-per-million-tokens meter for vLLM inference servers"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
 authors = [{ name = "Chitral Patil", email = "cpatil.research@gmail.com" }]
 keywords = ["llm", "vllm", "cost", "gpu", "benchmarking", "inference"]
 dependencies = [
@@ -24,7 +24,7 @@ Repository = "https://github.com/pChitral/vllm-cost-meter"
 Paper = "https://arxiv.org/abs/2606.11690"
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=9.0.3"]
 
 [project.scripts]
 vllm-cost-meter = "vllm_cost_meter.__main__:main"
