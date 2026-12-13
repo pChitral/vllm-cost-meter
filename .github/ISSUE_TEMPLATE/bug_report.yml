@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a missing metric, an unexpected cost, or another problem.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Remove credentials, private URLs, prompts and identifying labels before posting.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What did you expect, and what did you see instead?
+      placeholder: TPOT shows a dash even after several requests finish.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Meter and server versions
+      description: Include the output of `vllm-cost-meter --version` and your vLLM or SGLang version if you know them.
+      placeholder: vllm-cost-meter 1.1.4, vLLM 0.27.1
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Share the relevant flags and steps. If you spotted this in the code, a file and line number also help.
+  - type: textarea
+    id: metrics
+    attributes:
+      label: Relevant output
+      description: |
+        A few lines from the dashboard, /cost or the server's /metrics are enough.
+        For a rate or cost issue, include two samples and the time between them if available.
+      render: text

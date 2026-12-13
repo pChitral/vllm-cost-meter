@@ -3,6 +3,18 @@
 Thanks for your interest in `vllm-cost-meter`. Contributions — bug reports,
 fixes, docs, and especially new benchmark curves — are welcome.
 
+## Reporting a bug
+
+[Search existing issues](https://github.com/pChitral/vllm-cost-meter/issues)
+or [open a bug report](https://github.com/pChitral/vllm-cost-meter/issues/new?template=bug_report.yml).
+Describe what you expected and what happened. Include the meter and server
+versions and the relevant flags if you know them.
+
+For missing metrics, share just the affected lines from the server's
+`/metrics`. For a rate or cost discrepancy, two samples with the elapsed
+time help us reproduce the calculation. Keep labels such as `is_streaming`
+but redact private values, credentials, prompts and hostnames.
+
 ## Development setup
 
 ```bash
@@ -18,7 +30,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-CI runs the same suite across Python 3.10–3.12 on every push and pull request.
+CI runs the same suite across Python 3.10–3.12 on pull requests and pushes to `main`.
 
 ## Adding a benchmark curve
 
@@ -35,6 +47,10 @@ prefix caching, SLA bound) so consumers can judge applicability.
 2. Keep changes focused; add or update tests where it makes sense.
 3. Make sure `pytest` passes.
 4. Open a PR describing what changed and why.
+
+After merging and cleaning up your branch, run `scripts/close-job.sh` from
+the main checkout to check for leftover worktrees or merged branches.
+It checks the remote without modifying your checkout or deleting anything.
 
 ## Scope
 
