@@ -100,7 +100,15 @@ above is derived from — 140 primary-corpus runs
 `llm_cost_meter_gen_len_p99`, `llm_cost_meter_batch_{running,waiting,swapped}`,
 `llm_cost_meter_kv_cache_pct`.
 
-Each gauge carries `model`, `quant`, `n_gpus` labels.
+Each gauge carries `model`, `quant`, `n_gpus` labels. The meter omits gauges
+when the server has no reading for them. For example, vLLM V1 does not report
+swapped requests.
+
+TPOT uses the per-request histogram `vllm:request_time_per_output_token_seconds`.
+On older servers that only expose `vllm:time_per_output_token_seconds`, the
+legacy reading measures individual token gaps. The two distributions can differ.
+KV cache usage reads `vllm:kv_cache_usage_perc` or its older name,
+`vllm:gpu_cache_usage_perc`.
 
 ## What we deliberately removed in v1
 

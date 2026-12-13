@@ -146,3 +146,54 @@ def test_rate_counter_reset_returns_none():
 
 def test_rate_insufficient_samples_returns_none():
     assert MetricsScraper._rate(deque([(1.0, 1.0)])) is None
+
+
+def _scrape_text(monkeypatch, text):
+    from unittest.mock import Mock
+
+    monkeypatch.setattr("vllm_cost_meter.scraper.requests.get", Mock(return_value=Mock(text=text)))
+    return MetricsScraper("http://vllm").scrape()
+
+
+def test_scrape_vllm_0271_fixture(monkeypatch):
+    text = (Path(__file__).parent / "fixtures" / "vllm_0271_metrics.txt").read_text()
+    telemetry = _scrape_text(monkeypatch, text)
+    assert telemetry.tpot_p50_ms == telemetry.tpot_p99_ms == 25.0
+    assert telemetry.kv_cache_pct == pytest.approx(0.9573170731707317)
+    assert telemetry.swapped is None
+
+
+def test_scrape_legacy_fixture(monkeypatch):
+    telemetry = _scrape_text(monkeypatch, _fixture_text())
+    assert telemetry.tpot_p50_ms == 20.0
+    assert telemetry.tpot_p99_ms == 100.0
+    assert telemetry.kv_cache_pct == 0.38
+    assert telemetry.swapped == 0.0
+
+
+def test_scrape_prefers_request_tpot_and_zero_modern_cache(monkeypatch):
+    text = """
+vllm:time_per_output_token_seconds_bucket{le="0.1"} 2
+vllm:time_per_output_token_seconds_bucket{le="+Inf"} 2
+vllm:request_time_per_output_token_seconds_bucket{le="0.025"} 2
+vllm:request_time_per_output_token_seconds_bucket{le="+Inf"} 2
+vllm:inter_token_latency_seconds_bucket{le="0.001"} 2
+vllm:inter_token_latency_seconds_bucket{le="+Inf"} 2
+vllm:kv_cache_usage_perc{} 0
+vllm:gpu_cache_usage_perc{} 0.5
+"""
+    telemetry = _scrape_text(monkeypatch, text)
+    assert telemetry.tpot_p50_ms == telemetry.tpot_p99_ms == 25.0
+    assert telemetry.kv_cache_pct == 0.0
+
+
+def test_scrape_empty_modern_histogram_does_not_fall_back(monkeypatch):
+    text = """
+vllm:request_time_per_output_token_seconds_bucket{le="0.025"} 0
+vllm:request_time_per_output_token_seconds_bucket{le="+Inf"} 0
+vllm:time_per_output_token_seconds_bucket{le="0.1"} 2
+vllm:time_per_output_token_seconds_bucket{le="+Inf"} 2
+"""
+    telemetry = _scrape_text(monkeypatch, text)
+    assert telemetry.tpot_p50_ms is None
+    assert telemetry.tpot_p99_ms is None
