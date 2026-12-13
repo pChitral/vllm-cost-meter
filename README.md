@@ -44,6 +44,14 @@ vllm-cost-meter --gpu-hourly-cost 6.98 --bind 0.0.0.0 --port 9090
 
 `vllm-cost-meter --help` lists every flag with its valid range.
 
+## SGLang counters
+
+Start SGLang with `--enable-metrics` and pass its server URL to `--vllm-url`.
+The meter reads prompt tokens, generated tokens and request counts, combining
+streaming and non-streaming traffic. These counters support throughput and cost
+estimates. The latency, token length, batch and cache panels use vLLM metrics.
+Set `--n-gpus` to the number of GPUs you pay for.
+
 ## Output
 
 Panel of live telemetry (C_eff, throughput, lambda, TTFT/TPOT/E2E percentiles, batch
@@ -55,6 +63,11 @@ state, KV cache) followed by:
   only — not engine (vLLM vs SGLang) or GPU model (H100 vs A100) — so if your setup
   differs from the curve shown, treat the reference as indicative rather than exact.
 - An **SLO status** line when `--slo-*` flags are set (observed vs declared budget).
+
+If the output counter stays flat between scrapes, the dashboard shows the
+estimated GPU cost over the observed interval and zero output tokens. For
+example, five minutes at $6.98/hr costs $0.58. Cost per million tokens is
+undefined in that case. A dash means there is no usable measurement yet.
 
 ## Paper catalog
 

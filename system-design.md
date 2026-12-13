@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-`vllm-cost-meter` is a Python-based, read-only telemetry sidecar for [vLLM](https://github.com/vllm-project/vllm) (and SGLang-compatible) LLM inference servers. It computes a **live effective cost-per-million-output-tokens (`C_eff`)** by combining a user-supplied GPU hourly rate with rolling-window throughput observations scraped from the engine's Prometheus `/metrics` endpoint. It exposes the result through three coordinated channels: a Rich-based terminal dashboard, an HTTP `/cost` (JSON) and `/metrics` (Prometheus) server, and an optional CSV time-series log.
+`vllm-cost-meter` is a Python-based, read-only telemetry sidecar for [vLLM](https://github.com/vllm-project/vllm) servers. It also reads the prompt, generation and request counters from SGLang, summing streaming and non-streaming series. It computes a **live effective cost-per-million-output-tokens (`C_eff`)** by combining a user-supplied GPU hourly rate with rolling-window throughput observations scraped from the engine's Prometheus `/metrics` endpoint. It exposes the result through three coordinated channels: a Rich-based terminal dashboard, an HTTP `/cost` (JSON) and `/metrics` (Prometheus) server, and an optional CSV time-series log.
 
 The design philosophy is **objective observation** — the meter reports raw cost and reference context but deliberately omits judgmental fields (waste %, penalty multiplier, headroom) because such derivations require workload- and SLO-specific context the meter cannot infer.
 
@@ -324,6 +324,11 @@ flowchart LR
 
 The denominator's intuition: `tps_out × 3600 / 1e6` = millions-of-tokens produced per hour. So `C_eff` is literally "dollars per million tokens at the *currently observed* throughput rate."
 
+When two valid output samples show zero new tokens, the dashboard estimates
+GPU spend from their elapsed time and the total hourly rate. The rate per
+million tokens remains undefined. Missing samples and counter resets cannot
+establish an idle interval.
+
 `C_eff` is **load-dependent**: at 1 RPS it can be 24–36× higher than at saturation. The meter exposes this honestly without claiming the difference is "waste" — that judgement requires the user's own SLO.
 
 ---
@@ -443,11 +448,12 @@ The HTTP server is bound on the main thread before `start_background()` returns 
 
 ## 13. Testing Strategy
 
-`tests/` contains 6 unit-test files, all `pytest`-driven:
+`tests/` contains 7 unit-test files, all `pytest`-driven:
 
 | File | Subject | Coverage focus |
 | --- | --- | --- |
 | `test_scraper.py` | Prometheus parser | Counter/gauge/histogram regex, percentile lookup, rolling deque None-safety |
+| `test_display.py` | Dashboard | Idle cost, partial windows, missing data, counter resets and recovery |
 | `test_cost.py` | Cost math + catalog | `compute_c_eff` formula, zero-TPS handling, snapshot schema (no judgement fields), `find_curve` matching, API crossover |
 | `test_detector.py` | Config detection | cmdline regex, fallback chain, `n_gpus` derivation, override priority |
 | `test_server.py` | HTTP endpoints | Prometheus gauge schema, JSON schema, no-leak guarantees |
@@ -525,7 +531,7 @@ Recommended: one meter per inference process (it auto-detects the local vLLM). F
 | --- | --- |
 | vLLM not yet up | Scrape raises; warning printed; loop continues. |
 | `/v1/models` unreachable but `/proc` has cmdline | Cmdline parse succeeds; meter operates with possibly unknown quantization (defaults `float16`). |
-| Counter resets (vLLM restart) | Two-point rate goes negative briefly until deque trims out the pre-restart sample. *Future work: drop samples on monotonicity violation.* |
+| Missing or decreasing counter | The meter clears that counter's history and waits for two valid samples before reporting a rate. |
 | Clock skew | All timing uses `time.monotonic()` — immune to wall-clock jumps. |
 | Catalog miss | `reference = None`; dashboard simply omits the reference panel. |
 | CSV disk full | First failed `flush()` raises; main loop's `Exception` handler logs and continues — the CSV row is lost. |
@@ -571,7 +577,7 @@ vllm-cost-meter/
 │   └── data/
 │       ├── benchmark_curves.yaml   # 20 reference curves
 │       └── api_pricing.yaml        # Serverless price list
-├── tests/                          # pytest suite (6 files + fixtures)
+├── tests/                          # pytest suite (7 files + fixtures)
 ├── simulation/
 │   └── send_requests.py            # Phased load generator (1→5→10→25→50→1 rps)
 ├── data/                           # Frozen paper corpus (140 + 32 + 4 rows)
